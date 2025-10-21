@@ -1,0 +1,47 @@
+# Render.com 部署配置 - Chat Agent Serverless
+services:
+  - type: web
+    name: chat-agent-serverless
+    env: python
+    region: oregon  # 或选择其他地区：singapore, frankfurt等
+    plan: free  # 免费计划
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+
+    # 环境变量配置
+    # ⚠️ 所有敏感信息都应在 Render Dashboard 中手动配置
+    # 路径: Dashboard -> Service -> Environment -> Add Environment Variable
+    envVars:
+      # === Supabase 数据库配置（必填）===
+      - key: SUPABASE_URL
+        sync: false  # 🔒 在 Render Dashboard 中手动设置
+        # 示例: https://your-project.supabase.co
+
+      - key: SUPABASE_ANON_KEY
+        sync: false  # 🔒 在 Render Dashboard 中手动设置
+        # 从 Supabase Dashboard -> Settings -> API 获取
+
+      # === OpenAI 配置（可选）===
+      - key: OPENAI_BASE_URL
+        sync: false  # 🔒 在 Render Dashboard 中手动设置
+        # 默认: https://api.openai.com/v1
+
+      - key: OPENAI_MODEL
+        value: gpt-4
+
+      # === 服务配置 ===
+      - key: PORT
+        value: 8183
+
+    # 健康检查
+    healthCheckPath: /health
+
+    # 自动部署
+    autoDeploy: true
+
+    # 构建过滤器（可选）
+    # buildFilter:
+    #   paths:
+    #     - "**/*.py"
+    #     - "requirements.txt"
+    #     - "render.yaml"
