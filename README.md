@@ -1,281 +1,220 @@
-# 🤖 Chat Agent Serverless - 智能对话系统
+# Chat Agent Serverless
 
-> 基于 Supabase + 直接SSE流式推送的 Serverless 智能对话系统
-> 无Redis依赖，一键部署到Render.com
+Serverless multi-agent chat system powered by Supabase. Support streaming responses, conversation history, and multi-modal inputs (images, PDFs).
 
-## ✨ **Serverless版本特性**
+## Features
 
-- 🚀 **零依赖部署**: 无需Redis，仅依赖Supabase PostgreSQL
-- ⚡ **直接流式推送**: SSE直推模式，无中间存储
-- 🔒 **内存锁管理**: 单实例内存锁，适合Serverless环境
-- 💰 **完全免费**: 部署到Render.com免费计划
-- 🌐 **快速启动**: 一键部署，5分钟上线
+- Zero Redis dependency, Supabase only
+- Direct SSE streaming (no intermediate storage)
+- In-memory lock for single-instance deployment
+- Multi-agent configuration via database
+- API key load balancing
+- Free deployment on Render.com
 
-## 🚀 **快速部署到Render**
+## Quick Deploy to Render
 
-### 步骤1: 准备仓库
+### 1. Prepare Repository
 
-1. Fork本仓库到你的GitHub账号（如果是私有仓库，确保不要暴露敏感信息）
-2. 登录 [Render.com](https://render.com)
-3. 点击 "New +" → "Web Service"
-4. 连接你的GitHub仓库
+1. Fork this repository to your GitHub account
+2. Login to [Render.com](https://render.com)
+3. Click "New +" → "Web Service"
+4. Connect your GitHub repository
 
-### 步骤2: 配置环境变量（重要！🔒）
+### 2. Configure Environment Variables
 
-⚠️ **安全提醒**: 所有敏感信息必须在 Render Dashboard 手动配置，不要硬编码在代码中！
-
-在 Render Dashboard → 你的服务 → Environment 中添加以下变量：
+In Render Dashboard → Your Service → Environment, add:
 
 ```bash
-# === 必填：Supabase 配置 ===
 SUPABASE_URL=https://your-project.supabase.co
-SUPABASE_ANON_KEY=eyJhb...  # 从Supabase获取的anon key
-
-# === 可选：自定义 OpenAI API ===
-OPENAI_BASE_URL=https://your-custom-api.com/v1  # 留空则使用默认官方API
+SUPABASE_ANON_KEY=your_anon_key_here
 ```
 
-**如何获取 Supabase 配置**:
-1. 登录 [Supabase Dashboard](https://app.supabase.com)
-2. 进入你的项目 → Settings → API
-3. 复制 `URL` 和 `anon/public key`
-4. 复制 Database 主机地址
+Get these values from [Supabase Dashboard](https://app.supabase.com) → Your Project → Settings → API.
 
-## 🏃 **本地开发**
+Optional:
+```bash
+OPENAI_BASE_URL=https://your-custom-api.com/v1
+```
 
-### 1. 环境准备
+## Local Development
+
+### Setup
 
 ```bash
-# 克隆仓库
 git clone <your-repo>
 cd agent_lite
-
-# 安装依赖
 pip install -r requirements.txt
-
-# 设置环境变量
-export POSTGRESQL_PASSWORD="agent@lite"
 ```
 
-### 2. 数据库初始化
+Copy `.env.supabase.example` to `.env` and fill in your Supabase credentials.
+
+### Database Initialization
+
+Execute `supabase_init.sql` in Supabase Dashboard → SQL Editor.
+
+### Start Service
 
 ```bash
-# 已提供初始化SQL脚本
-# 在Supabase Dashboard中执行 supabase_init.sql
-# 或使用验证脚本测试连接
-python test_supabase_client.py
-```
-
-### 3. 启动服务
-
-```bash
-# 开发模式
 python main.py
-
-# 或使用uvicorn
+# or
 uvicorn main:app --host 0.0.0.0 --port 8183 --reload
 ```
 
-## 📊 **API 接口**
+## API Endpoints
 
-### **对话接口**
+### Streaming Chat (Recommended)
 
-**流式对话（推荐）**
 ```bash
 POST /chat/stream
 Content-Type: application/json
 
 {
-    "message": "你好，我想了解抗衰老项目",
-    "uid": "123456",
-    "sid": "789001",
-    "agent_id": 1,
-    "image_urls": ["https://example.com/image.jpg"],  # 可选
-    "pdf_urls": ["https://example.com/doc.pdf"]       # 可选
+  "message": "Hello",
+  "uid": "user_id",
+  "sid": "sales_id",
+  "agent_id": 1
 }
-
-# 返回 Server-Sent Events
-data: {"type": "chunk", "content": "你好！"}
-data: {"type": "chunk", "content": "我是专业的美容顾问..."}
-data: {"type": "stream_complete", "session_id": "xxx"}
 ```
 
-**非流式对话**
+Returns Server-Sent Events with AI response chunks.
+
+### Non-Streaming Chat
+
 ```bash
 POST /chat
 Content-Type: application/json
 
 {
-    "message": "你好",
-    "uid": "123456",
-    "sid": "789001",
-    "agent_id": 1
+  "message": "Hello",
+  "uid": "user_id",
+  "sid": "sales_id",
+  "agent_id": 1
 }
 ```
 
-**打断请求**
-```bash
-POST /interrupt
-Content-Type: application/json
+Returns complete response in JSON.
 
-{
-    "uid": "123456",
-    "sid": "789001",
-    "reason": "用户主动停止对话"
-}
-```
+### Structured Parsing
 
-**结构化解析**
 ```bash
 POST /parse
 Content-Type: application/json
 
 {
-    "message": "客户姓名：李小姐，年龄：28岁",
-    "uid": "123456",
-    "sid": "789001",
-    "agent_id": 1
+  "message": "Extract customer info: John, age 25",
+  "uid": "user_id",
+  "sid": "sales_id",
+  "agent_id": 1
 }
 ```
 
-### **系统监控**
+Returns structured output based on agent's response_format configuration.
+
+### Request Interruption
+
 ```bash
-GET /health          # 健康检查
-GET /health/deep     # 深度健康检查
-GET /status          # 系统状态
-GET /metrics         # 性能指标
+POST /interrupt
+Content-Type: application/json
+
+{
+  "uid": "user_id",
+  "sid": "sales_id",
+  "reason": "User cancelled"
+}
 ```
 
-## 🤖 **Agent 配置**
+### Health Check
 
-### **配置步骤**
-
-1. **配置Agent基本信息** (`biz_agent_config`表)
-   - `agent_name`: Agent名称
-   - `model_provider`: openai/qwen等
-   - `model_name`: 模型名称
-   - `api_key_ids`: API Key列表（JSON数组）
-
-2. **添加Prompt内容** (`biz_agent_prompt`表)
-   - `agent_id`: 关联Agent
-   - `version`: 版本号
-   - `content`: Prompt内容
-
-3. **激活Prompt版本** (`biz_agent_prompt_env`表)
-   - `agent_id`: 关联Agent
-   - `env_code`: prod/test/dev
-   - `active_version`: 生效版本号
-
-## 🎯 **核心特性**
-
-### **Serverless架构**
-- ✅ 无Redis依赖，简化部署
-- ✅ 直接SSE流式推送
-- ✅ 内存锁管理并发
-- ✅ Supabase异步客户端
-
-### **智能对话**
-- 🧠 客户对话历史管理
-- 🔑 动态API Key负载均衡
-- 📝 System Prompt版本控制
-- 🎨 多模态支持（图片、PDF）
-- 📄 结构化输出（JSON Schema）
-
-### **降级策略**
-```
-Agent X配置 → Agent 1配置 → 硬编码默认值
+```bash
+GET /health       # Quick health check
+GET /health/deep  # Deep health check with database connection
+GET /status       # System status
+GET /metrics      # Performance metrics
 ```
 
-## 🏗️ **系统架构**
+### API Documentation
 
-### **Serverless处理流程**
-```
-客户请求 → LoadProfile → ChatProcessor → StoreProfile → 响应客户
-              ↓             ↓              ↓
-         Supabase数据库  直接SSE推送   Supabase存储
-              ↓             ↓              ↓
-         Agent配置加载   AI流式生成    对话记录保存
-```
+Visit `/docs` for interactive Swagger UI.
 
-### **vs 企业版对比**
+## Agent Configuration
 
-| 特性 | 企业版 | Serverless版 |
-|------|--------|--------------|
-| 依赖 | Redis + PostgreSQL | 仅Supabase |
-| 流式推送 | Redis中转 | 直接SSE推送 |
-| 并发控制 | Redis分布式锁 | 内存锁 |
-| 部署成本 | 需多个服务 | 完全免费 |
-| 适用场景 | 高并发企业 | 个人/小型项目 |
+### 1. Create Agent
 
-## 📁 **项目结构**
+Insert into `biz_agent_config` table:
 
-```
-agent_lite/
-├── main.py                    # FastAPI应用入口（已改造）
-├── requirements.txt           # 精简依赖（无Redis）
-├── render.yaml               # Render部署配置
-├── supabase_init.sql         # 数据库初始化脚本
-├── core/                     # 核心业务逻辑
-│   ├── load_profile.py       # 客户资料加载（去除Redis）
-│   ├── chat_processor.py     # 对话处理（直接yield）
-│   ├── store_profile.py      # 对话存储（纯DB）
-│   ├── lock_manager.py       # 内存锁管理器（新增）
-│   └── agent_key_manager.py  # API Key管理
-├── storage/                  # 数据存储层
-│   └── supabase_client.py    # Supabase异步客户端（新增）
-├── models/                   # 数据模型
-├── utils/                    # 工具模块
-└── config/                   # 配置管理
-    └── settings.py           # 配置（去除Redis）
+```sql
+INSERT INTO biz_agent_config (agent_name, model_provider, model_name, api_key_ids, status)
+VALUES ('Customer Service Agent', 'openai', 'gpt-4', '[1,2]', 1);
 ```
 
-## 🗄️ **数据库表**
+### 2. Add Prompt
 
-### **核心表结构**
-- `biz_agent_config`: Agent配置
-- `biz_agent_prompt`: Prompt版本管理
-- `biz_agent_prompt_env`: 环境版本控制
-- `biz_agent_api_key`: API Key池
-- `biz_agent_mcp`: MCP服务配置
-- `biz_agent_conversation`: 对话记录
-- `biz_chat_content`: 聊天内容（可选）
+Insert into `biz_agent_prompt` table:
 
-详见 `supabase_init.sql` 完整建表语句
+```sql
+INSERT INTO biz_agent_prompt (agent_id, version, content, status)
+VALUES (1, 'v1.0.0', 'You are a professional customer service agent...', 1);
+```
 
-## 🔧 **配置说明**
+### 3. Activate Prompt Version
 
-### **环境变量**
+Insert into `biz_agent_prompt_env` table:
 
-| 变量名 | 说明 | 必填 |
-|--------|------|------|
-| POSTGRESQL_PASSWORD | Supabase数据库密码 | ✅ |
-| SUPABASE_URL | Supabase项目URL | ✅ |
-| SUPABASE_ANON_KEY | Supabase匿名密钥 | ✅ |
-| POSTGRESQL_HOST | 数据库主机 | ✅ |
-| OPENAI_BASE_URL | OpenAI API地址 | ❌ |
-| OPENAI_MODEL | 默认模型 | ❌ |
+```sql
+INSERT INTO biz_agent_prompt_env (agent_id, env_code, active_version)
+VALUES (1, 'prod', 'v1.0.0');
+```
 
-### **settings.py配置**
+### 4. Add API Keys
 
-所有配置已内置默认值，支持环境变量覆盖：
-- Supabase连接配置
-- OpenAI/Qwen模型配置
-- 对话记忆配置
-- 并发控制配置
+Insert into `biz_agent_api_key` table:
 
-## 📞 **技术支持**
+```sql
+INSERT INTO biz_agent_api_key (key_name, api_key, provider, status)
+VALUES ('OpenAI Key 1', 'sk-...', 'openai', 1);
+```
 
-- 问题反馈: GitHub Issues
-- 文档: 本README
-- 改造计划: `docs/SERVERLESS_REFACTOR_PLAN.md`
+## Multi-Tenant Support (Optional)
 
-## 🎉 **改造完成**
+**Single-tenant mode (default)**: `tenant_id` is optional, defaults to `1`.
 
-✅ **已完成的核心改造**：
-1. Supabase异步客户端实现
-2. 内存锁管理器
-3. 去除所有Redis依赖
-4. 直接SSE流式推送
-5. Render一键部署配置
+**Multi-tenant mode**: Pass different `tenant_id` for each client. Add tenant table and RLS policies for complete data isolation when needed.
 
-**从企业版迁移到Serverless版**只需5分钟，保持所有核心功能！
+## Database Tables
+
+Core tables:
+- `biz_agent_config` - Agent configuration
+- `biz_agent_prompt` - Prompt version management
+- `biz_agent_prompt_env` - Environment-specific prompt versions
+- `biz_agent_api_key` - API key pool
+- `biz_agent_mcp` - MCP service configuration (optional)
+- `biz_agent_conversation` - Conversation records
+
+See `supabase_init.sql` for complete schema.
+
+## Environment Variables
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| SUPABASE_URL | Yes | Supabase project URL |
+| SUPABASE_ANON_KEY | Yes | Supabase anon key |
+| OPENAI_BASE_URL | No | Custom OpenAI API endpoint |
+| OPENAI_MODEL | No | Default model name |
+
+## Architecture
+
+```
+Request → LoadProfile → ChatProcessor → StoreProfile → Response
+            ↓              ↓               ↓
+         Supabase       SSE Stream      Supabase
+        (Config)       (AI Output)     (Storage)
+```
+
+**Flow**:
+1. Load agent config and conversation history from Supabase
+2. Stream AI response directly to client via SSE
+3. Store conversation record to Supabase
+
+## License
+
+See LICENSE file.

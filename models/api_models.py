@@ -14,7 +14,7 @@ class ChatRequest(BaseModel):
     uid: str = Field(description="客户唯一标识")
     sid: str = Field(description="销售/客服唯一标识")
     agent_id: int = Field(description="Agent配置ID")
-    tenant_id: Union[str, int] = Field(description="租户ID")
+    tenant_id: Union[str, int] = Field(default=1, description="租户ID（可选，默认1）")
     session_id: Optional[str] = Field(default=None, description="会话ID")
     image_urls: Optional[List[str]] = Field(default=None, description="图片URL列表")
     pdf_urls: Optional[List[str]] = Field(default=None, description="PDF文件URL列表（仅OpenAI支持）")
