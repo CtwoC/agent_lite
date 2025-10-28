@@ -345,8 +345,9 @@ async def root():
     }
 
 @app.get("/health", response_model=HealthResponse)
+@app.head("/health")
 async def health_check():
-    """快速健康检查 - 不执行慢速操作"""
+    """快速健康检查 - 不执行慢速操作，支持 GET 和 HEAD 方法"""
     try:
         # 获取处理状态（从内存锁管理器）
         lock_manager = await get_lock_manager()
@@ -370,7 +371,7 @@ async def health_check():
             active_customers=active_customers,
             processing_customers=processing_customers
         )
-        
+
     except Exception as e:
         logger.error(f"健康检查失败: {str(e)}")
         raise HTTPException(status_code=500, detail=f"健康检查失败: {str(e)}")
